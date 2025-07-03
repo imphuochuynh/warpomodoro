@@ -337,7 +337,6 @@ export default function WarPomodoro() {
 
         // Get star color based on type
         const starColor = star.colorType === "secondary" ? theme.starsSecondary : theme.stars
-        let displayColor = starColor // Use this for fillStyle
 
         // Calculate twinkling effect for workComplete state
         let size = baseSize
@@ -361,7 +360,7 @@ export default function WarPomodoro() {
           const starColorRgb = hexToRgb(starColor)
           const [r, g, b] = starColorRgb.split(',').map(n => parseInt(n.trim()))
           const adjustedColor = `rgb(${r + colorShift * 20}, ${g + colorShift * 20}, ${b + colorShift * 20})`
-          displayColor = adjustedColor
+          starColor = adjustedColor // revert to the previous logic
         }
 
         // Enhanced trail drawing with motion blur effect
@@ -406,7 +405,7 @@ export default function WarPomodoro() {
         // Draw the star dot
         ctx.beginPath()
         ctx.arc(x, y, size, 0, Math.PI * 2)
-        ctx.fillStyle = `${displayColor}${Math.floor(opacity * 255)
+        ctx.fillStyle = `${starColor}${Math.floor(opacity * 255)
           .toString(16)
           .padStart(2, "0")}`
         ctx.fill()
