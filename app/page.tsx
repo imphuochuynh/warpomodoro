@@ -428,8 +428,9 @@ export default function WarPomodoro() {
 
     // Apply fade overlay for work complete state
     if (state === "workComplete" && fadeOpacity > 0) {
-      ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(fadeOpacity * 0.7, 0.5)})`
-      ctx.fillRect(0, 0, width, height)
+      // Remove the fade overlay completely
+      // ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(fadeOpacity * 0.3, 0.2)})`
+      // ctx.fillRect(0, 0, width, height)
     }
 
     animationRef.current = requestAnimationFrame(animate)
@@ -827,7 +828,7 @@ export default function WarPomodoro() {
       case "idle":
         return "LAUNCH"
       case "workComplete":
-        return "TAKE FIVE"
+        return "RETURN TO ORBIT"
       case "breakComplete":
         return "RETURN TO WARP"
       default:
@@ -841,7 +842,7 @@ export default function WarPomodoro() {
         startWork()
         break
       case "workComplete":
-        startBreak()
+        returnToIdle()
         break
       case "breakComplete":
         returnToIdle()
@@ -1018,10 +1019,10 @@ export default function WarPomodoro() {
 
         {state === "workComplete" && (
           <div
-            className="text-2xl font-mono mb-8 transition-opacity duration-1000 uppercase"
-            style={{ opacity: fadeOpacity, color: theme.stars }}
+            className="text-2xl font-mono mb-8 uppercase"
+            style={{ color: theme.stars }}
           >
-            EXIT COMPLETE. RETURNING TO ORBIT.
+            EXIT COMPLETE.
           </div>
         )}
 
@@ -1058,7 +1059,6 @@ export default function WarPomodoro() {
               }}
               className="pointer-events-auto border px-5 py-2 font-mono text-sm uppercase tracking-wide transition-colors duration-200 relative group"
               style={{
-                opacity: state === "workComplete" ? fadeOpacity : 1,
                 borderRadius: 0,
                 backgroundColor: theme.stars,
                 color: theme.background,
