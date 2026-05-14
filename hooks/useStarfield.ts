@@ -119,19 +119,29 @@ export function useStarfield({
     } else if (state === "workComplete") {
       speed = 0.2
     } else if (state === "break") {
-      const exitProgress = Math.min(elapsed / CONFIG.EXIT_ANIMATION_TIME, 1)
-      if (exitProgress < 1) {
+      const totalElapsed = workElapsedRef.current
+      const accelerationProgress = Math.min(totalElapsed / CONFIG.ACCELERATION_TIME, 1)
+      const easedProgress = accelerationProgress * accelerationProgress * (3 - 2 * accelerationProgress)
+      const dramaticProgress = easedProgress * easedProgress
+      const startingSpeed = CONFIG.IDLE_SPEED + (CONFIG.STAR_SPEED_MAX - CONFIG.IDLE_SPEED) * dramaticProgress
+
+      if (elapsed < CONFIG.EXIT_FLASH_END) {
+        // Phase 1: hold warp speed while flash fires
         isExitingWarp = true
-        const easedExit = 1 - Math.pow(1 - exitProgress, 3)
-        const totalElapsed = workElapsedRef.current
-        const accelerationProgress = Math.min(totalElapsed / CONFIG.ACCELERATION_TIME, 1)
-        const easedProgress = accelerationProgress * accelerationProgress * (3 - 2 * accelerationProgress)
-        const dramaticProgress = easedProgress * easedProgress
-        const startingSpeed = CONFIG.IDLE_SPEED + (CONFIG.STAR_SPEED_MAX - CONFIG.IDLE_SPEED) * dramaticProgress
-        speed = startingSpeed * (1 - easedExit * 0.98)
+        speed = startingSpeed
+      } else if (elapsed < CONFIG.EXIT_REVERSE_END) {
+        // Phase 2: snap backward — cubic ease-out from -peak to 0
+        isExitingWarp = true
+        const p = (elapsed - CONFIG.EXIT_FLASH_END) / (CONFIG.EXIT_REVERSE_END - CONFIG.EXIT_FLASH_END)
+        speed = -CONFIG.EXIT_REVERSE_PEAK_SPEED * Math.pow(1 - p, 3)
+      } else if (elapsed < CONFIG.EXIT_ANIMATION_TIME) {
+        // Phase 3: gentle ramp up to idle speed
+        const p = (elapsed - CONFIG.EXIT_REVERSE_END) / (CONFIG.EXIT_ANIMATION_TIME - CONFIG.EXIT_REVERSE_END)
+        speed = CONFIG.IDLE_SPEED * p
       } else {
-        speed = 0.05
+        speed = CONFIG.IDLE_SPEED
       }
+
       if (elapsed >= CONFIG.BREAK_DURATION) {
         onBreakCompleteRef.current()
       }
@@ -139,7 +149,7 @@ export function useStarfield({
       speed = 0.05
     }
 
-    const trailIntensity = Math.min(speed / CONFIG.STAR_SPEED_MAX, 1.0)
+    const trailIntensity = Math.min(Math.abs(speed) / CONFIG.STAR_SPEED_MAX, 1.0)
     const maxTrailLength = CONFIG.TRAIL_LENGTH_BASE + trailIntensity * CONFIG.TRAIL_LENGTH_MULTIPLIER
 
     starsRef.current.forEach((star) => {
@@ -147,21 +157,7 @@ export function useStarfield({
         star.twinkle += star.twinkleSpeed
       }
 
-      const currentX = (star.x / star.z) * 120 + centerX
-      const currentY = (star.y / star.z) * 120 + centerY
-
-      if (state === "break" || state === "breakComplete") {
-        if (isExitingWarp) {
-          const exitProgress = Math.min(elapsed / CONFIG.EXIT_ANIMATION_TIME, 1)
-          const collapseForce = exitProgress * 0.3
-          star.x += (centerX - currentX) * collapseForce * 0.01
-          star.y += (centerY - currentY) * collapseForce * 0.01
-          star.z -= speed
-        }
-        // During break after exit animation, stars stay still
-      } else {
-        star.z -= speed
-      }
+      star.z -= speed
 
       if (star.z <= 1) {
         star.x = (Math.random() - 0.5) * 2000
@@ -199,7 +195,7 @@ export function useStarfield({
         }
 
         if (
-          speed > 0.5 &&
+          Math.abs(speed) > 0.5 &&
           star.hasValidPrev &&
           star.prevX !== undefined &&
           star.prevY !== undefined &&
@@ -211,17 +207,10 @@ export function useStarfield({
             ctx.moveTo(star.prevX, star.prevY)
             ctx.lineTo(x, y)
             const gradient = ctx.createLinearGradient(star.prevX, star.prevY, x, y)
-            const baseOpacity = Math.min(speed / 8, 0.95)
+            const baseOpacity = Math.min(Math.abs(speed) / 8, 0.95)
             const starColorRgb = hexToRgb(starColor)
-            if (isExitingWarp) {
-              const exitProgress = Math.min(elapsed / CONFIG.EXIT_ANIMATION_TIME, 1)
-              const exitFade = 1 - exitProgress * 0.7
-              gradient.addColorStop(0, `rgba(${starColorRgb}, ${baseOpacity * 0.1 * exitFade})`)
-              gradient.addColorStop(1, `rgba(${starColorRgb}, ${baseOpacity * exitFade})`)
-            } else {
-              gradient.addColorStop(0, `rgba(${starColorRgb}, ${baseOpacity * 0.1})`)
-              gradient.addColorStop(1, `rgba(${starColorRgb}, ${baseOpacity})`)
-            }
+            gradient.addColorStop(0, `rgba(${starColorRgb}, ${baseOpacity * 0.1})`)
+            gradient.addColorStop(1, `rgba(${starColorRgb}, ${baseOpacity})`)
             ctx.strokeStyle = gradient
             ctx.lineWidth = Math.max(size * 2, 2.0)
             ctx.stroke()
@@ -239,8 +228,14 @@ export function useStarfield({
       star.hasValidPrev = true
     })
 
-    if (isExitingWarp && elapsed < 300) {
-      const flashOpacity = (1 - elapsed / 300) * 0.15
+    if (state === "break" && elapsed < CONFIG.EXIT_FLASH_END) {
+      // Phase 1: strong flash fades out as warp holds
+      const flashOpacity = 0.4 * (1 - elapsed / CONFIG.EXIT_FLASH_END)
+      ctx.fillStyle = `rgba(255, 255, 255, ${flashOpacity})`
+      ctx.fillRect(0, 0, width, height)
+    } else if (state === "break" && elapsed >= CONFIG.EXIT_REVERSE_END && elapsed < CONFIG.EXIT_REVERSE_END + 80) {
+      // Micro-flash at the moment stars lock into place
+      const flashOpacity = 0.06 * (1 - (elapsed - CONFIG.EXIT_REVERSE_END) / 80)
       ctx.fillStyle = `rgba(255, 255, 255, ${flashOpacity})`
       ctx.fillRect(0, 0, width, height)
     }
